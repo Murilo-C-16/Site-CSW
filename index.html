@@ -90,14 +90,15 @@ main{padding:20px 14px}
   </main>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-/* =====================================================
-   >>>>>>>>>>>>>>  MUDE A SENHA AQUI  <<<<<<<<<<<<<<<<<<
-   ===================================================== */
-const SENHA = "12345";
-/* ===================================================== */
+/* ===== CONFIGURAÇÃO ===== */
+const SENHA = "123";
+const SUPA_URL = "https://rgmyoxuqdsnroguwlwdu.supabase.co";
+const SUPA_KEY = "sb_publishable_lHJnPcAgSKcNhz7VvdoNLA_M35IDWEW";
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
 
-/* Abas: [campo, rótulo, tipo]. Para criar outra aba, copie um bloco. */
+/* Abas: [campo, rótulo, tipo]. "privada:true" = só neste computador. */
 const ABAS = {
   empresas: {nome:"Empresas", campos:[["titulo","Nome da empresa"],["segmento","Segmento"],["link","Link (Instagram, site ou WhatsApp)","link"],["data","Primeiro contato","date"],["texto","Observações para quem vai fazer o site","area"]]},
   codigos:  {nome:"Códigos", campos:[["titulo","Nome do código"],["texto","Código","area"]]},
@@ -105,20 +106,34 @@ const ABAS = {
   arquivos: {nome:"Arquivos", campos:[["titulo","Nome do arquivo"],["arquivo","Arquivo (até 1 MB)","file"]]},
   senhas:   {nome:"Senhas", campos:[["titulo","Serviço"],["usuario","Usuário ou e-mail"],["segredo","Senha","password"],["texto","Observações","area"]]},
   lembretes:{nome:"Lembretes", campos:[["titulo","O que lembrar"],["data","Data","date"],["texto","Detalhes","area"]]},
-  historico:{nome:"Histórico", campos:[]}
+  historico:{nome:"Histórico", campos:[]},
+  minhas:   {nome:"Só meu", campos:[["titulo","Título"],["texto","Anotação","area"]], privada:true}
 };
 const ETAPAS = ["Contato feito","Respondeu","Recebeu demonstração","Interessado","Recebeu proposta","Fechou negócio","Site pronto"];
 
-/* ===== DADOS: quando fizer o back-end, troque ler() e gravar() ===== */
-const CHAVE = "ccw-painel";
-let dados = {};
-function ler(){
-  try{ dados = JSON.parse(localStorage.getItem(CHAVE)) || {}; }catch(e){ dados = {}; }
-  Object.keys(ABAS).forEach(a => dados[a] = dados[a] || []);
+/* ===== DADOS ===== */
+let dados = {};      // compartilhado (banco online)
+let privado = [];    // só neste computador (localStorage)
+
+async function ler(){
+  const {data, error} = await sb.from("painel").select("valor").eq("chave","compartilhado").single();
+  if(error) return false;
+  dados = data.valor || {};
+  Object.keys(ABAS).forEach(a => { if(!ABAS[a].privada) dados[a] = dados[a] || []; });
+  privado = JSON.parse(localStorage.getItem("ccw-privado") || "[]");
+  return true;
 }
-function gravar(){
-  try{ localStorage.setItem(CHAVE, JSON.stringify(dados)); return true; }
-  catch(e){ alert("Não foi possível salvar no navegador (armazenamento cheio ou bloqueado)."); return false; }
+async function gravar(){
+  const {error} = await sb.from("painel")
+    .update({valor: dados, atualizado_em: new Date().toISOString()})
+    .eq("chave","compartilhado");
+  if(error){ alert("Não foi possível salvar. Verifique a conexão."); return false; }
+  return true;
+}
+const minhaLista = () => ABAS[aba].privada ? privado : dados[aba];
+async function salvar(){
+  if(ABAS[aba].privada){ localStorage.setItem("ccw-privado", JSON.stringify(privado)); return true; }
+  return gravar();
 }
 
 const $ = id => document.getElementById(id);
@@ -153,7 +168,7 @@ function limpar(){
 
 function listar(){
   const q = $("busca").value.toLowerCase();
-  const itens = dados[aba].filter(i => [i.titulo,i.segmento,i.texto].join(" ").toLowerCase().includes(q));
+  const itens = minhaLista().filter(i => [i.titulo,i.segmento,i.texto].join(" ").toLowerCase().includes(q));
   $("lista").innerHTML = itens.map(i => {
     if(aba === "historico") return `<div class="item">${esc(i.titulo)}<div class="muted">${esc(i.quando)}</div></div>`;
     return `<article class="item" data-id="${i.id}">
@@ -187,20 +202,20 @@ $("form").onsubmit = async e => {
     item.titulo = item.titulo || f.name;
     item.conteudo = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); });
   }
-  const antes = JSON.stringify(dados);
-  const atual = dados[aba].find(i => i.id === editando);
+  const lista = minhaLista();
+  const atual = lista.find(i => i.id === editando);
   if(atual) Object.assign(atual, item);
-  else dados[aba].unshift({id:Date.now(), ...item});
-  registrar(atual ? "editou" : "adicionou", item.titulo);
-  if(!gravar()){ dados = JSON.parse(antes); return; }
+  else lista.unshift({id:Date.now(), ...item});
+  if(!ABAS[aba].privada) registrar(atual ? "editou" : "adicionou", item.titulo);
+  if(!(await salvar())){ await ler(); listar(); return; }
   limpar(); listar();
 };
 
-$("lista").onclick = e => {
+$("lista").onclick = async e => {
   const botao = e.target.closest("[data-acao]");
   if(!botao) return;
   const card = botao.closest("[data-id]");
-  const item = dados[aba].find(i => i.id == card.dataset.id);
+  const item = minhaLista().find(i => i.id == card.dataset.id);
   const acao = botao.dataset.acao;
   if(acao === "copiar"){
     navigator.clipboard.writeText(item[botao.dataset.campo]).then(() => botao.textContent = "Copiado!", () => alert("Não consegui copiar."));
@@ -217,37 +232,45 @@ $("lista").onclick = e => {
     $("form").scrollIntoView({behavior:"smooth"});
   }
   if(acao === "excluir" && confirm(`Excluir “${item.titulo}”?`)){
-    dados[aba] = dados[aba].filter(i => i !== item);
-    registrar("excluiu", item.titulo);
-    gravar(); limpar(); listar();
+    const lista = minhaLista();
+    lista.splice(lista.indexOf(item), 1);
+    if(!ABAS[aba].privada) registrar("excluiu", item.titulo);
+    if(!(await salvar())){ await ler(); }
+    limpar(); listar();
   }
 };
 
-$("lista").onchange = e => {
+$("lista").onchange = async e => {
   const n = e.target.dataset.etapa;
   if(n === undefined) return;
   const item = dados.empresas.find(i => i.id == e.target.closest("[data-id]").dataset.id);
   item.etapas = item.etapas || {};
   item.etapas[n] = e.target.checked;
   registrar((e.target.checked ? "marcou " : "desmarcou ") + ETAPAS[n] + " em", item.titulo);
-  gravar();
+  await gravar();
+  listar();
 };
 
 $("cancelar").onclick = limpar;
 $("busca").oninput = listar;
 
-/* ===== LOGIN: pede a senha toda vez que o site é aberto ===== */
-$("login").onsubmit = e => {
+/* ===== LOGIN ===== */
+$("login").onsubmit = async e => {
   e.preventDefault();
   if($("senha").value !== SENHA){ $("erro").textContent = "Senha incorreta. Tente de novo."; $("senha").select(); return; }
   quem = (prompt("Quem está usando? (seu nome)") || "").trim() || "Alguém";
   $("senha").value = "";
+  if(!(await ler())){ $("erro").textContent = "Sem conexão com o banco de dados."; return; }
   $("gate").hidden = true; $("app").hidden = false;
-  ler();
   $("menu").innerHTML = "<h2>CSW</h2><p>Sites que impulsionam seu negócio</p>" + Object.entries(ABAS).map(([k,v]) => `<button data-aba="${k}">${v.nome}</button>`).join("") + `<button class="fim" id="sair">Sair</button>`;
   document.querySelectorAll("[data-aba]").forEach(b => b.onclick = () => abrir(b.dataset.aba));
   $("sair").onclick = () => location.reload();
   abrir("empresas");
+  /* Atualiza sozinho a cada 20 s para você ver o que o colega fez */
+  setInterval(async () => {
+    if(ABAS[aba].privada || editando) return;
+    if(await ler()) listar();
+  }, 20000);
 };
 </script>
 </body>
