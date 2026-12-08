@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>CSW | Sites que impulsionam seu negócio</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#fff;--blue:#1d5cff;--bg:#000;--card:#0b1020;--field:#111a30;--line:#22315c;--soft:#a9b6d6;--red:#ff8a80}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font:15px/1.5 Figtree,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,h3{font-family:"Bricolage Grotesque",Arial,sans-serif;line-height:1.15}
+input,textarea,button{font:inherit;color:inherit}
+input,textarea{width:100%;padding:11px 13px;margin-top:5px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+textarea{min-height:130px;resize:vertical}
+label{display:block;font-weight:500;font-size:13px}
+:focus-visible{outline:3px solid #7da2ff;outline-offset:2px}
+button{border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer;background:var(--blue);color:#fff}
+button.sec{background:#1a2748;color:#fff}
+button.del{background:#2b0f14;color:var(--red)}
+#gate{min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--bg)}
+#gate form{width:min(360px,100%);background:var(--card);padding:32px;border-radius:20px;border:1px solid var(--line);border-top:8px solid var(--blue)}
+#gate h1{font-size:44px;margin-bottom:6px}
+#gate p{color:var(--soft);margin-bottom:18px}
+#gate button{width:100%;margin-top:14px}
+#gate #erro{color:var(--red);margin:10px 0 0;min-height:22px}
+#app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:#05070f;border-right:1px solid var(--line);color:#fff;padding:24px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+aside h2{font-size:28px;padding:0 12px}
+aside p{color:var(--soft);font-size:13px;padding:0 12px 18px}
+aside button{background:transparent;text-align:left;font-weight:500}
+aside button.on{background:var(--blue);color:#fff;font-weight:700}
+aside .fim{margin-top:auto}
+main{padding:30px;width:100%;min-width:0}
+main h1{font-size:34px;margin-bottom:18px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wide{grid-column:1/-1}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.top{justify-content:space-between;align-items:flex-start}
+.mt{margin-top:14px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:12px;overflow-wrap:anywhere}
+.item h3{font-size:19px}
+.muted{color:var(--soft);font-size:13px}
+a{color:#7da2ff;font-weight:700}
+pre{background:var(--field);border-radius:10px;padding:12px;margin-top:10px;max-height:220px;overflow:auto;white-space:pre-wrap;font-size:13px}
+.checks label{display:flex;gap:6px;align-items:center;background:var(--field);border-radius:99px;padding:6px 12px;cursor:pointer}
+.checks label:has(:checked){background:var(--blue)}
+.checks input{width:auto;margin:0}
+.vazio{text-align:center;color:var(--soft);padding:30px}
+@media(max-width:700px){
+#app{display:block}
+aside{height:auto;flex-direction:row;overflow-x:auto;padding:10px;z-index:2}
+aside h2,aside p{display:none}
+aside button{white-space:nowrap}
+aside .fim{margin:0}
+main{padding:20px 14px}
+.grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <form id="login">
+    <h1>CSW</h1>
+    <p>Sites que impulsionam seu negócio</p>
+    <p>Digite a senha para abrir o painel.</p>
+    <label>Senha<input id="senha" type="password" autofocus></label>
+    <button>Entrar</button>
+    <p id="erro" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <aside id="menu"></aside>
+  <main>
+    <h1 id="titulo"></h1>
+    <form class="box" id="form">
+      <div class="grid" id="campos"></div>
+      <div class="row mt">
+        <button id="salvar">Adicionar</button>
+        <button type="button" class="sec" id="cancelar" hidden>Cancelar edição</button>
+      </div>
+    </form>
+    <input id="busca" type="search" placeholder="Buscar nesta aba...">
+    <div id="lista"></div>
+  </main>
+</div>
+
+<script>
+/* =====================================================
+   >>>>>>>>>>>>>>  MUDE A SENHA AQUI  <<<<<<<<<<<<<<<<<<
+   ===================================================== */
+const SENHA = "12345";
+/* ===================================================== */
+
+/* Abas: [campo, rótulo, tipo]. Para criar outra aba, copie um bloco. */
+const ABAS = {
+  empresas: {nome:"Empresas", campos:[["titulo","Nome da empresa"],["segmento","Segmento"],["link","Link (Instagram, site ou WhatsApp)","link"],["data","Primeiro contato","date"],["texto","Observações para quem vai fazer o site","area"]]},
+  codigos:  {nome:"Códigos", campos:[["titulo","Nome do código"],["texto","Código","area"]]},
+  prompts:  {nome:"Prompts", campos:[["titulo","Nome do prompt"],["texto","Prompt","area"]]},
+  arquivos: {nome:"Arquivos", campos:[["titulo","Nome do arquivo"],["arquivo","Arquivo (até 1 MB)","file"]]},
+  senhas:   {nome:"Senhas", campos:[["titulo","Serviço"],["usuario","Usuário ou e-mail"],["segredo","Senha","password"],["texto","Observações","area"]]},
+  lembretes:{nome:"Lembretes", campos:[["titulo","O que lembrar"],["data","Data","date"],["texto","Detalhes","area"]]},
+  historico:{nome:"Histórico", campos:[]}
+};
+const ETAPAS = ["Contato feito","Respondeu","Recebeu demonstração","Interessado","Recebeu proposta","Fechou negócio","Site pronto"];
+
+/* ===== DADOS: quando fizer o back-end, troque ler() e gravar() ===== */
+const CHAVE = "ccw-painel";
+let dados = {};
+function ler(){
+  try{ dados = JSON.parse(localStorage.getItem(CHAVE)) || {}; }catch(e){ dados = {}; }
+  Object.keys(ABAS).forEach(a => dados[a] = dados[a] || []);
+}
+function gravar(){
+  try{ localStorage.setItem(CHAVE, JSON.stringify(dados)); return true; }
+  catch(e){ alert("Não foi possível salvar no navegador (armazenamento cheio ou bloqueado)."); return false; }
+}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const dataBR = v => v ? new Date(v + "T12:00").toLocaleDateString("pt-BR") : "";
+const url = v => /^https?:\/\//i.test(v) ? v : "https://" + v;
+let aba = "empresas", editando = null, quem = "";
+
+function registrar(acao, nome){
+  dados.historico.unshift({id:Date.now(), titulo:`${quem} ${acao} “${nome}”`, quando:new Date().toLocaleString("pt-BR")});
+  dados.historico = dados.historico.slice(0,50);
+}
+
+function abrir(nova){
+  aba = nova; editando = null;
+  document.querySelectorAll("[data-aba]").forEach(b => b.classList.toggle("on", b.dataset.aba === aba));
+  $("titulo").textContent = ABAS[aba].nome;
+  $("busca").value = "";
+  $("form").hidden = aba === "historico";
+  $("campos").innerHTML = ABAS[aba].campos.map(([id,rotulo,tipo="text"]) =>
+    `<label class="${tipo === "area" ? "wide" : ""}">${rotulo}${
+      tipo === "area" ? `<textarea name="${id}"></textarea>`
+      : `<input name="${id}" type="${tipo === "link" ? "text" : tipo}" ${id === "titulo" && aba !== "arquivos" ? "required" : ""}>`
+    }</label>`).join("");
+  limpar(); listar();
+}
+
+function limpar(){
+  editando = null; $("form").reset();
+  $("salvar").textContent = "Adicionar"; $("cancelar").hidden = true;
+}
+
+function listar(){
+  const q = $("busca").value.toLowerCase();
+  const itens = dados[aba].filter(i => [i.titulo,i.segmento,i.texto].join(" ").toLowerCase().includes(q));
+  $("lista").innerHTML = itens.map(i => {
+    if(aba === "historico") return `<div class="item">${esc(i.titulo)}<div class="muted">${esc(i.quando)}</div></div>`;
+    return `<article class="item" data-id="${i.id}">
+      <div class="row top">
+        <div><h3>${esc(i.titulo)}</h3><div class="muted">${[esc(i.segmento), dataBR(i.data), esc(i.usuario)].filter(Boolean).join(" | ")}</div></div>
+        <div class="row">
+          ${i.texto && aba !== "empresas" ? `<button class="sec" data-acao="copiar" data-campo="texto">Copiar</button>` : ""}
+          ${i.segredo ? `<button class="sec" data-acao="ver">Mostrar</button><button class="sec" data-acao="copiar" data-campo="segredo">Copiar senha</button>` : ""}
+          ${aba !== "arquivos" ? `<button class="sec" data-acao="editar">Editar</button>` : ""}
+          <button class="del" data-acao="excluir">Excluir</button>
+        </div>
+      </div>
+      ${i.link ? `<a href="${esc(url(i.link))}" target="_blank" rel="noopener">Abrir link da empresa</a>` : ""}
+      ${i.segredo ? `<pre class="segredo">••••••••</pre>` : ""}
+      ${i.texto ? `<pre>${esc(i.texto)}</pre>` : ""}
+      ${i.conteudo ? `<a href="${esc(i.conteudo)}" download="${esc(i.nomeArquivo)}">Baixar ${esc(i.nomeArquivo)}</a>` : ""}
+      ${aba === "empresas" ? `<div class="row checks mt">${ETAPAS.map((e,n) => `<label><input type="checkbox" data-etapa="${n}" ${i.etapas?.[n] ? "checked" : ""}>${e}</label>`).join("")}</div>` : ""}
+    </article>`;
+  }).join("") || `<div class="vazio">${q ? "Nada encontrado." : "Nada por aqui ainda."}</div>`;
+}
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const item = {};
+  for(const [id,,tipo] of ABAS[aba].campos){
+    const el = $("form").elements[id];
+    if(tipo !== "file"){ item[id] = id === "texto" ? el.value : el.value.trim(); continue; }
+    const f = el.files[0];
+    if(!f || f.size > 1048576){ alert("Escolha um arquivo de até 1 MB."); return; }
+    item.nomeArquivo = f.name;
+    item.titulo = item.titulo || f.name;
+    item.conteudo = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); });
+  }
+  const antes = JSON.stringify(dados);
+  const atual = dados[aba].find(i => i.id === editando);
+  if(atual) Object.assign(atual, item);
+  else dados[aba].unshift({id:Date.now(), ...item});
+  registrar(atual ? "editou" : "adicionou", item.titulo);
+  if(!gravar()){ dados = JSON.parse(antes); return; }
+  limpar(); listar();
+};
+
+$("lista").onclick = e => {
+  const botao = e.target.closest("[data-acao]");
+  if(!botao) return;
+  const card = botao.closest("[data-id]");
+  const item = dados[aba].find(i => i.id == card.dataset.id);
+  const acao = botao.dataset.acao;
+  if(acao === "copiar"){
+    navigator.clipboard.writeText(item[botao.dataset.campo]).then(() => botao.textContent = "Copiado!", () => alert("Não consegui copiar."));
+  }
+  if(acao === "ver"){
+    const alvo = card.querySelector(".segredo"), oculto = botao.textContent === "Mostrar";
+    alvo.textContent = oculto ? item.segredo : "••••••••";
+    botao.textContent = oculto ? "Ocultar" : "Mostrar";
+  }
+  if(acao === "editar"){
+    editando = item.id;
+    ABAS[aba].campos.forEach(([id]) => $("form").elements[id].value = item[id] || "");
+    $("salvar").textContent = "Salvar alterações"; $("cancelar").hidden = false;
+    $("form").scrollIntoView({behavior:"smooth"});
+  }
+  if(acao === "excluir" && confirm(`Excluir “${item.titulo}”?`)){
+    dados[aba] = dados[aba].filter(i => i !== item);
+    registrar("excluiu", item.titulo);
+    gravar(); limpar(); listar();
+  }
+};
+
+$("lista").onchange = e => {
+  const n = e.target.dataset.etapa;
+  if(n === undefined) return;
+  const item = dados.empresas.find(i => i.id == e.target.closest("[data-id]").dataset.id);
+  item.etapas = item.etapas || {};
+  item.etapas[n] = e.target.checked;
+  registrar((e.target.checked ? "marcou " : "desmarcou ") + ETAPAS[n] + " em", item.titulo);
+  gravar();
+};
+
+$("cancelar").onclick = limpar;
+$("busca").oninput = listar;
+
+/* ===== LOGIN: pede a senha toda vez que o site é aberto ===== */
+$("login").onsubmit = e => {
+  e.preventDefault();
+  if($("senha").value !== SENHA){ $("erro").textContent = "Senha incorreta. Tente de novo."; $("senha").select(); return; }
+  quem = (prompt("Quem está usando? (seu nome)") || "").trim() || "Alguém";
+  $("senha").value = "";
+  $("gate").hidden = true; $("app").hidden = false;
+  ler();
+  $("menu").innerHTML = "<h2>CSW</h2><p>Sites que impulsionam seu negócio</p>" + Object.entries(ABAS).map(([k,v]) => `<button data-aba="${k}">${v.nome}</button>`).join("") + `<button class="fim" id="sair">Sair</button>`;
+  document.querySelectorAll("[data-aba]").forEach(b => b.onclick = () => abrir(b.dataset.aba));
+  $("sair").onclick = () => location.reload();
+  abrir("empresas");
+};
+</script>
+</body>
+</html>
